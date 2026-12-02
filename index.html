@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>心得標注工具</title>
+<title>保養品評論痛點標注</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f6f7f9;--line:#e3e5e8;--text:#1f2328;--muted:#6b7280;--accent:#2563eb}
@@ -20,12 +20,13 @@ button:hover,label.btn:hover{background:#f0f2f5}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.on{outline:2px solid var(--accent)}
 input[type=text]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
-main{flex:1;display:grid;grid-template-columns:260px 1fr 260px;min-height:0}
+main{flex:1;display:grid;grid-template-columns:260px 1fr 300px;min-height:0}
 main>*{overflow:auto;min-height:0}
 #docList{background:#fff;border-right:1px solid var(--line)}
 .doc{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:8px}
 .doc.active{background:#eef4ff}
 .doc small{color:var(--muted)}
+.doc .q{color:#b45309;font-weight:700}
 .dot{width:8px;height:8px;border-radius:50%;margin-top:8px;flex:none}
 .todo{background:#d1d5db}.done{background:#16a34a}.skip{background:#f59e0b}.empty{background:#8b5cf6}
 .snip{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
@@ -36,24 +37,36 @@ main>*{overflow:auto;min-height:0}
 #text{flex:none;height:40vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 24px;font-size:17px;line-height:2.3;white-space:pre-wrap}
 #spans{flex:1;min-height:0;overflow:auto}
 mark{border-radius:3px;padding:3px 0;cursor:pointer;color:inherit}
-.actions{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+mark.need{outline:2px solid #dc2626}
+::highlight(pending){background:#93c5fd}
+.actions{display:flex;gap:8px;padding-top:12px;flex-wrap:wrap;align-items:center}
+.actions button{font-size:15px;padding:6px 16px}
 h3{font-size:13px;color:var(--muted);margin:20px 0 8px;font-weight:600}
-.span-row{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)}
-.span-row button{margin-left:auto}
+.span-row{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.span-row>button{margin-left:auto}
+.note{color:var(--muted);font-size:12px}
+.warn{color:#dc2626;font-size:12px}
 .tag{font-size:12px;padding:0 6px;border-radius:4px}
-.tag.type{border:1px solid var(--muted)}
 .label.on{border-color:var(--accent);background:#eef4ff}
 .step-off{opacity:.4}
 #side{background:#fff;border-left:1px solid var(--line);padding:4px 16px 16px}
-.label{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+.label{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
 .label:hover{border-color:var(--line)}
 .label .n{flex:1}
 .key{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
 .swatch{width:14px;height:14px;border-radius:3px;flex:none}
 #empty{color:var(--muted);text-align:center;margin-top:20vh}
-#pop{position:absolute;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px;display:none;z-index:10;min-width:180px}
-#pop label{display:flex;gap:6px;align-items:center;padding:2px 4px;cursor:pointer}
+#pop{position:absolute;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:10px;display:none;z-index:10;width:280px}
+#pop .pc{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+#pop .pc button{margin-left:auto;padding:0 6px}
+#pop textarea{width:100%;font:inherit;margin-top:4px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
 dialog{border:1px solid var(--line);border-radius:10px;padding:20px}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+#leaveDlg{width:380px;padding:24px}
+#leaveDlg p{margin:0 0 20px;font-size:16px;text-align:center}
+#leaveDlg .row{display:flex;justify-content:center;gap:8px}
+#leaveDlg button{padding:6px 16px}
+#leaveDlg button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
 #login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100}
 #login[hidden]{display:none}
 #login{background:linear-gradient(135deg,#eef4ff,#f6f7f9 60%)}
@@ -65,27 +78,24 @@ dialog{border:1px solid var(--line);border-radius:10px;padding:20px}
 #login input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 #login button{padding:10px;font-size:15px;border-radius:8px}
 #loginErr{color:#b91c1c;min-height:1.2em;font-size:13px;margin:-8px 0}
-dialog table input{width:100%}
-dialog td{padding:3px}
 </style>
 </head>
 <body>
 <header>
-  <h1>心得標注</h1>
+  <h1>保養品評論痛點標注 <small style="color:var(--muted);font-weight:400">ABCD v1.0</small></h1>
   標注者 <input type="text" id="user" placeholder="輸入你的名字" size="10">
   <div class="progress"><span id="prog">0/0</span><div class="bar"><i id="bar"></i></div></div>
   <span id="msg"></span>
   <span class="spacer"></span>
   <label class="btn">上傳 xlsx / csv<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
   <button id="sample">載入範例</button>
-  <button id="settings">標籤設定</button>
   <button id="expCsv">匯出 CSV</button>
   <button id="expJson">匯出 JSON</button>
   <button id="logout">登出</button>
 </header>
 <div id="login" hidden>
   <form id="loginForm">
-    <h2>心得標注工具</h2>
+    <h2>保養品評論痛點標注</h2>
     <p>請登入以開始標注</p>
     <label>帳號 <input type="text" id="loginId" autocomplete="username" required></label>
     <label>密碼 <input type="password" id="loginPw" autocomplete="current-password" required></label>
@@ -100,26 +110,35 @@ dialog td{padding:3px}
     <div id="work" hidden>
       <div id="hint"></div>
       <div id="text"></div>
-      <h3>這篇已標的段落</h3>
-      <div id="spans"></div>
       <div class="actions">
         <button id="prev">← 上一筆</button>
-        <button data-status="done" class="primary">完成</button>
+        <button id="next">下一筆 →</button>
+        <button id="undo" title="撤銷剛剛的一個動作（Ctrl/⌘ + Z）">復原上一步</button>
+        <button id="clear" title="刪掉這篇所有段落，狀態改回未標">清除這篇標注</button>
+        <span class="spacer"></span>
         <button data-status="skip">跳過</button>
         <button data-status="empty">無可標內容</button>
-        <button id="next">下一筆 →</button>
-        <button id="undo" title="Ctrl/⌘ + Z">復原</button>
+        <button data-status="done" class="primary" title="Enter">完成</button>
       </div>
+      <h3>這篇已標的段落</h3>
+      <div id="spans"></div>
     </div>
   </section>
   <aside id="side">
-    <h3>① 類型（圈選文字後按數字鍵）</h3>
-    <div id="types"></div>
-    <h3>② 功效（可在段落上點開再多選）</h3>
-    <div id="labels"></div>
+    <h3>大類（按 A–D；? 待判定）</h3>
+    <div id="groups"></div>
+    <h3>次分類（點一下套用；滑鼠移上去看說明）</h3>
+    <div id="codes"></div>
   </aside>
 </main>
 <div id="pop"></div>
+
+<dialog id="leaveDlg">
+  <form method="dialog">
+    <p id="leaveMsg"></p>
+    <div class="row"><button value="stay">留在這篇</button><button value="done" class="primary" autofocus>標成完成並前往</button></div>
+  </form>
+</dialog>
 
 <dialog id="userDlg">
   <form method="dialog">
@@ -129,19 +148,82 @@ dialog td{padding:3px}
   </form>
 </dialog>
 
-<dialog id="setDlg">
-  <form method="dialog">
-    <h3 style="margin-top:0">標籤設定</h3>
-    <table><thead><tr><th>顏色</th><th>名稱</th><th>定義</th><th>例句</th></tr></thead><tbody id="setRows"></tbody></table>
-    <p style="text-align:right"><button type="button" id="addLabel" style="float:left">＋ 新增標籤</button> <button value="cancel">取消</button> <button value="ok" class="primary">儲存</button></p>
-  </form>
-</dialog>
-
 <script>
+const VERSION = 'ABCD v1.0';
 const STATUS = {todo:'未標', done:'已完成', skip:'跳過', empty:'無可標內容'};
-const TYPES = ['宣稱功效未達到', '使用上的困擾'];
-const COLORS = ['#fca5a5','#fdba74','#fde047','#86efac','#67e8f9','#a5b4fc','#f0abfc'];
-const defaultLabels = () => COLORS.map((color, i) => ({name:`label ${i+1}`, color, desc:'', example:''}));
+const PENDING = '?';  // 待判定: a pseudo-code that can't coexist with real codes on one span
+const NEED_NOTE = new Set([PENDING, 'B19']);
+const GROUPS = {
+  A: {name:'自身困擾', color:'#fca5a5'},
+  B: {name:'功效不滿意', color:'#fde047'},
+  C: {name:'產品內料相關使用困擾', color:'#67e8f9'},
+  D: {name:'其他使用不便', color:'#c4b5fd'},
+  [PENDING]: {name:'待判定', color:'#d1d5db'},
+};
+// From 保養品評論痛點分類與文字標註說明｜ABCD v1.0｜2026-11-30.md. Never change a code's meaning; add a new version instead.
+const CODES = Object.fromEntries([
+  ["A01", "乾燥／缺水", "原有的乾燥、緊繃、缺水或乾燥脫皮問題。", "「我的兩頰平常很乾，冬天還會脫皮。」"],
+  ["A02", "出油過多", "困擾於臉部容易出油、油光明顯。", "「我最困擾的是鼻子到中午就油光滿面。」"],
+  ["A03", "暗沉／缺乏光澤", "覺得膚色暗、蠟黃或看起來沒有光澤。", "「最近臉色很暗沉，看起來總是沒精神。」"],
+  ["A04", "膚色不均", "不同部位膚色有落差，或局部顏色較深。", "「我的嘴角比其他地方暗，整張臉顏色不太均勻。」"],
+  ["A05", "斑點", "明確提到既有斑點困擾，不自行推斷斑點種類。", "「兩頰的斑點很明顯，每次上妝都要特別遮。」"],
+  ["A06", "痘印", "痘痘消退後留下的紅印、深色印記。", "「痘痘已經消了，但留下的痘印一直很明顯。」"],
+  ["A07", "粉刺／黑頭", "明確提及閉鎖粉刺、白頭或黑頭困擾。", "「鼻頭的黑頭很多，下巴也常有小粉刺。」"],
+  ["A08", "痘痘", "既有或反覆出現的痘痘困擾。", "「我的下巴常常反覆長痘痘，很困擾。」"],
+  ["A09", "毛孔明顯", "覺得毛孔粗大、明顯，或影響外觀。", "「鼻翼旁的毛孔很明顯，近看特別在意。」"],
+  ["A10", "粗糙／不平滑", "肌膚觸感粗糙、有顆粒感或表面不平滑；未明確說是粉刺時，不推定為粉刺。", "「我的臉頰摸起來粗粗的，不太平滑。」"],
+  ["A11", "泛紅", "原有、反覆或特定情境下的泛紅困擾。", "「我兩頰很容易泛紅，常常看起來紅一片。」"],
+  ["A12", "刺癢／肌膚不適", "原有的刺痛、灼熱、搔癢等主觀不適。", "「每到換季，我的臉頰就容易發癢。」"],
+  ["A13", "細紋／皺紋", "在意眼周、額頭或其他部位的細紋、皺紋。", "「最近眼尾的細紋越來越明顯。」"],
+  ["A14", "鬆弛／彈性不足／不夠飽滿", "自覺肌膚不夠緊實、缺乏彈性，或外觀看起來乾扁、不夠飽滿。任一項明確出現即可標註。", "「臉頰沒有以前緊實。」「皮膚鬆鬆的、沒什麼彈性。」「臉頰看起來不夠飽滿。」"],
+  ["A15", "黑眼圈", "明確提及眼周暗沉、黑眼圈困擾。", "「黑眼圈很重，看起來總像沒睡飽。」"],
+  ["A16", "眼周浮腫／眼袋", "自覺眼周浮腫或眼袋明顯；保留評論者原本的描述。", "「每天早上眼睛周圍都很腫，很困擾。」"],
+  ["A17", "其他明確自身困擾", "有明確個人困擾，但上述類別未涵蓋。先確認無法歸入既有分類，再保留原句。", "「臉上的小汗毛很明顯，讓我很困擾。」"],
+  ["B01", "保濕不足", "認為補水、滋潤或維持保濕的效果不夠。", "「保濕度對我來說不夠，擦完沒多久又覺得乾。」"],
+  ["B02", "控油不足", "認為減少出油、維持清爽或抑制油光的效果不夠。", "「控油效果不太行，下午還是滿臉油光。」"],
+  ["B03", "美白／提亮不足", "對整體變白、提亮或改善暗沉的效果不滿意。", "「用了這段時間，臉還是一樣暗沉，提亮效果不明顯。」"],
+  ["B04", "均勻膚色不足", "認為不同部位的膚色落差未獲改善。", "「嘴角跟臉頰的色差還是很明顯，均勻膚色的效果不太好。」"],
+  ["B05", "淡斑／淡化痘印不足", "對斑點或痘印變淡的效果不滿意，任一項符合即可。", "「斑點完全沒變淡，淡斑效果不足。」「痘印還是很明顯，淡化效果比我期待的差。」"],
+  ["B06", "改善粉刺／黑頭不足", "對減少粉刺、黑頭的效果不滿意。", "「鼻頭黑頭沒有減少，改善粉刺的效果不明顯。」"],
+  ["B07", "改善痘痘不足", "認為產品未達到自己期待的痘痘改善效果。", "「用了之後還是一直長痘，改善痘痘的效果讓我失望。」"],
+  ["B08", "改善毛孔不足", "對毛孔外觀變得較不明顯的效果不滿意。", "「毛孔看起來沒有差，修飾毛孔的效果不太夠。」"],
+  ["B09", "平滑／柔嫩效果不足", "認為肌膚仍粗糙，未達期待的平滑、柔嫩效果。", "「擦了一陣子，臉頰摸起來還是粗粗的，柔嫩效果不明顯。」"],
+  ["B10", "舒緩／修護／穩定效果不足", "對緩解原有不適、修護或維持肌膚穩定的效果不滿意，任一項符合即可。需有對效果不足的表達。", "「舒緩效果不夠，原本的泛紅沒有減輕。」「膚況還是反反覆覆，我感覺不到它的修護效果。」"],
+  ["B11", "淡紋效果不足", "對細紋、皺紋改善的效果不滿意。", "「眼尾細紋沒有什麼變化，淡紋效果讓我有點失望。」"],
+  ["B12", "緊緻／彈性改善不足", "對緊實、拉提或彈性改善的效果不滿意。", "「沒有感覺到比較緊實，彈性也沒有明顯改善。」"],
+  ["B13", "澎潤效果不足", "對肌膚飽滿、澎潤的效果不滿意。", "「擦完沒有期待中的澎潤感，臉頰還是乾扁扁的。」"],
+  ["B14", "黑眼圈改善不足", "對淡化黑眼圈、改善眼周暗沉的效果不滿意。", "「黑眼圈還是一樣重，改善效果不太理想。」"],
+  ["B15", "眼周浮腫／眼袋改善不足", "對眼周浮腫或眼袋外觀的改善效果不滿意。", "「早上的眼周浮腫沒有改善，這部分效果不如預期。」"],
+  ["B16", "清潔力不足", "覺得油脂、髒污等清潔不乾淨。", "「洗完鼻翼還是有明顯油垢，我覺得清潔力不夠。」"],
+  ["B17", "卸妝力不足", "覺得彩妝未被充分卸除。", "「防水睫毛膏卸不乾淨，卸妝力不夠。」"],
+  ["B18", "防曬表現不滿意", "明確表達對防曬表現的不滿；僅記錄主觀評價，不當成防曬效力測試。", "「用了這款防曬還是曬黑，我對它的防曬表現不滿意。」"],
+  ["B19", "其他明確功效不滿意", "有明確功效不滿，但既有分類未涵蓋；需記下具體功效。", "「這款潤色產品的遮瑕力不夠，遮不住我想遮的地方。」"],
+  ["C01", "黏膩／油膩／厚重悶感", "不喜歡產品塗抹後的黏、油、厚重或悶住的感受。", "「擦完黏黏的，很不舒服。」「臉上像有一層油膜，我不喜歡。」「質地太厚重，擦起來很悶。」"],
+  ["C02", "吸收／乾燥速度慢", "主觀感覺內容物久未吸收或乾燥，造成困擾。", "「要等很久才乾，趕著出門時很麻煩。」"],
+  ["C03", "不易推開／塗勻", "內容物難延展、難抹開，或不容易均勻塗布。", "「質地不好推，常常一塊厚一塊薄，很難擦均勻。」"],
+  ["C04", "起屑／搓泥", "塗抹、疊擦或摩擦後出現屑屑、泥狀物。", "「後面再擦防曬就一直搓泥，整張臉都是屑屑。」"],
+  ["C05", "泛白／白痕", "不喜歡塗抹後的白膜、白痕或不自然泛白。", "「擦完白得很不自然，髮際線還會留一圈白痕。」"],
+  ["C06", "影響後續上妝", "產品使用後造成底妝不服貼、浮粉、結塊等困擾。", "「用了它之後粉底很難服貼，鼻翼會一直浮粉。」"],
+  ["C07", "刺痛／灼熱", "描述使用時或使用後出現刺痛、灼熱感。", "「一擦上去臉頰就刺刺熱熱的，讓我很不舒服。」"],
+  ["C08", "搔癢／泛紅", "描述使用時或使用後出現、加重的癢感或泛紅，任一項符合即可。", "「擦完沒多久下巴就開始癢。」「擦完兩頰比平常紅很多，讓我很困擾。」"],
+  ["C09", "乾燥／緊繃／脫皮", "使用過程或使用後出現、加重的乾燥不適。", "「洗完臉繃得很不舒服，嘴角還開始脫皮。」"],
+  ["C10", "冒痘／粉刺增加", "描述使用期間新出現或增加的痘痘、粉刺；記錄其經驗，不判定因果。", "「連用幾天後額頭多了幾顆痘痘，覺得不太適合我。」"],
+  ["C11", "眼睛／眼周不適", "使用時出現熏眼、眼睛刺痛、流淚等困擾。", "「擦到眼周附近會熏眼睛，一直流眼淚，很不舒服。」"],
+  ["C12", "氣味不適", "明確不喜歡內容物的香味、原料味，或覺得氣味造成不適。", "「香味太濃，我聞了覺得不舒服。」"],
+  ["C13", "液體滴落", "內容物在塗抹或敷用時流淌、滴落，造成困擾；包裝漏液歸 D03。", "「敷的時候精華一直滴到衣服上，很麻煩。」"],
+  ["C14", "使用中過快乾燥", "內容物在預期使用過程中太快變乾，影響使用；不自行推定原因。", "「棉片上的精華敷沒多久就乾掉，還沒敷完就得拿下來。」"],
+  ["C15", "不易沖淨／殘留", "內容物難以沖洗、擦除，或留下不喜歡的殘膜。", "「洗面乳沖很久還有一層滑膜，我不喜歡這種殘留感。」"],
+  ["C16", "其他明確內料相關困擾", "明確針對內容物的使用問題，但上述類別未涵蓋；需保留原句。", "「擦完後產品沾到衣領，留下黃色痕跡，很難洗掉。」"],
+  ["D01", "包裝開關不便", "瓶蓋、封口、扣環等難開、難關或操作不順。", "「蓋子很難轉開，手上有保養品時更不好開。」"],
+  ["D02", "取用／份量控制困難", "壓頭、滴管、夾具等不好用；難控制出量、難取出內容物或剩餘產品。", "「壓頭一下就擠出太多，很難控制每次的用量。」"],
+  ["D03", "滲漏／密封不佳", "包裝漏液、封口不牢，或密封問題影響保存與攜帶。", "「瓶蓋鎖緊了還是會漏，放包包很不方便。」"],
+  ["D04", "材質不適／易破損", "面膜布、棉片等承載材料粗糙、掉絮、易破，影響使用。", "「棉片摸起來太粗，擦過臉頰會覺得不舒服。」"],
+  ["D05", "尺寸／貼合不佳", "面膜、棉片的尺寸、裁切、服貼度或滑落問題。", "「面膜鼻翼的位置一直貼不住，走動時還會往下滑。」"],
+  ["D06", "步驟繁瑣／耗時", "混合、工具清理等操作流程造成不便；單純陳述步驟不算。", "「每次都要先混合、再清洗工具，使用起來太麻煩。」"],
+  ["D07", "其他明確使用不便", "明確涉及包裝、工具、材料或操作的不便，但上述類別未涵蓋。", "「瓶身太滑，手濕的時候很容易拿不穩。」"],
+  [PENDING, "待判定", "問題對象或意思不明（例如分不出是原有困擾還是用了產品才出現）。不可塞入「其他」，要在備註寫原因。", ""],
+].map(([code, name, desc, example]) => [code, {name, desc, example}]));
+const codeLabel = c => c === PENDING ? '? 待判定' : `${c} ${CODES[c].name}`;
 
 // The only place that touches persistence. shortcut: localStorage (~5MB, one browser), swap these methods for DB calls when deploying.
 const Store = {
@@ -151,72 +233,103 @@ const Store = {
     catch (e) { flash('儲存失敗（瀏覽器空間可能滿了），請先匯出備份！'); throw e }
   },
   loadDocs(){ return this.get('docs', []) },          saveDocs(v){ this.set('docs', v) },
-  loadLabels(){ return this.get('labels', defaultLabels()) }, saveLabels(v){ this.set('labels', v) },
-  loadAnn(user){ return this.get('ann:'+user, {}) },   saveAnn(user, v){ this.set('ann:'+user, v) },
+  // 'abcd:' key: annotations from the old label-1–7 scheme ('ann:') are left alone and not read.
+  loadAnn(user){ return this.get('abcd:'+user, {}) },  saveAnn(user, v){ this.set('abcd:'+user, v) },
   loadUser(){ return this.get('user', '') },           saveUser(v){ this.set('user', v) },
 };
 
-// ---- pure annotation logic (spans are {start, end, text, type:typeIndex, labels:[labelIndex]}) ----
+// ---- pure annotation logic (spans are {start, end, text, codes:['A01', ...], note}) ----
+// Returns the new spans, or an error message string.
 const overlaps = (spans, s, e) => spans.some(x => s < x.end && x.start < e);
-function applyLabel(spans, s, e, text, t, l){
+function applyCode(spans, s, e, text, c){
   const same = spans.find(x => x.start === s && x.end === e);
-  if (same) return same.type !== t ? null : spans.map(x => x !== same || x.labels.includes(l) ? x : {...x, labels:[...x.labels, l]});
-  if (overlaps(spans, s, e)) return null;
-  return [...spans, {start:s, end:e, text, type:t, labels:[l]}].sort((a, b) => a.start - b.start);
+  if (same) {
+    if (same.codes.includes(c)) return spans;
+    if ((c === PENDING) !== same.codes.includes(PENDING)) return '有待判定就不能有正式代碼';
+    return spans.map(x => x !== same ? x : {...x, codes: [...x.codes, c].sort()});
+  }
+  if (overlaps(spans, s, e)) return '不能和已標的段落部分重疊：請改圈兩段合起來的範圍，再掛兩個代碼';
+  return [...spans, {start:s, end:e, text, codes:[c], note:''}].sort((a, b) => a.start - b.start);
 }
-function toggleLabel(spans, i, l){
-  const sp = spans[i], labels = sp.labels.includes(l) ? sp.labels.filter(x => x !== l) : [...sp.labels, l].sort();
-  return labels.length ? spans.map((x, j) => j === i ? {...x, labels} : x) : spans.filter((_, j) => j !== i);
+function removeCode(spans, i, c){
+  const codes = spans[i].codes.filter(x => x !== c);
+  return codes.length ? spans.map((x, j) => j === i ? {...x, codes} : x) : spans.filter((_, j) => j !== i);
 }
-function toCSV(docs, ann, user, labels){
+const missingNote = sp => !sp.note.trim() && sp.codes.some(c => NEED_NOTE.has(c));
+function toCSV(docs, ann, user){
   const q = v => `"${String(v).replaceAll('"', '""')}"`;
-  const rows = [['心得編號','標注者','狀態','開始位置','結束位置','文字','類型','標籤編號','標籤名稱']];
+  const rows = [['心得編號','標注者','狀態','開始位置','結束位置','文字','大類','代碼','次分類','備註','版本']];
   for (const d of docs) {
     const a = ann[d.id] ?? {status:'todo', spans:[]};
     // docs judged without spans (e.g. 無可標內容) still get one row so the decision is recorded
-    if (!a.spans.length && a.status !== 'todo') rows.push([d.id, user, STATUS[a.status], '', '', '', '', '', '']);
-    for (const sp of a.spans)
-      rows.push([d.id, user, STATUS[a.status], sp.start, sp.end, sp.text, TYPES[sp.type] ?? '', sp.labels.map(l => l+1).join('|'), sp.labels.map(l => labels[l].name).join('|')]);
+    if (!a.spans.length && a.status !== 'todo') rows.push([d.id, user, STATUS[a.status], '', '', '', '', '', '', '', VERSION]);
+    for (const sp of a.spans) for (const c of sp.codes)  // one row per span × code
+      rows.push([d.id, user, STATUS[a.status], sp.start, sp.end, sp.text, GROUPS[c[0]].name, c, CODES[c].name, sp.note, VERSION]);
   }
   return rows.map(r => r.map(q).join(',')).join('\r\n');
 }
 
 // self-check
 (() => {
-  let s = applyLabel([], 2, 5, 'abc', 0, 0);
-  console.assert(s.length === 1 && s[0].type === 0 && s[0].labels[0] === 0, 'apply');
-  console.assert(applyLabel(s, 4, 6, 'x', 0, 1) === null, 'overlap rejected');
-  console.assert(applyLabel(s, 2, 5, 'abc', 1, 1) === null, 'same range, other type rejected');
-  s = applyLabel(s, 2, 5, 'abc', 0, 3);
-  console.assert(s[0].labels.join() === '0,3', 'same range adds label');
-  console.assert(toggleLabel(toggleLabel(s, 0, 0), 0, 3).length === 0, 'removing last label drops span');
-  console.assert(toCSV([{id:'1'}], {1:{spans:[{start:0,end:1,text:'a"b',type:1,labels:[0]}]}}, 'u', defaultLabels()).includes('"a""b","使用上的困擾"'), 'csv escape + type');
-  console.assert(toCSV([{id:'9'}], {9:{status:'empty',spans:[]}}, 'u', defaultLabels()).includes('"9","u","無可標內容"'), 'empty doc exported');
+  let s = applyCode([], 2, 5, 'abc', 'A01');
+  console.assert(s.length === 1 && s[0].codes.join() === 'A01' && s[0].note === '', 'apply');
+  console.assert(typeof applyCode(s, 4, 6, 'x', 'B01') === 'string', 'partial overlap rejected');
+  console.assert(typeof applyCode(s, 2, 5, 'abc', PENDING) === 'string', 'no 待判定 on a coded span');
+  s = applyCode(s, 2, 5, 'abc', 'B01');
+  console.assert(s[0].codes.join() === 'A01,B01', 'same range adds code');
+  console.assert(removeCode(removeCode(s, 0, 'A01'), 0, 'B01').length === 0, 'removing last code drops span');
+  const p = applyCode([], 0, 1, 'a', PENDING);
+  console.assert(typeof applyCode(p, 0, 1, 'a', 'C01') === 'string', 'no code on a 待判定 span');
+  console.assert(missingNote(p[0]) && !missingNote(s[0]) && missingNote({codes:['B19'], note:' '}), 'required notes');
+  const csv = toCSV([{id:'1'}], {1:{status:'done', spans:[{...s[0], text:'a"b'}]}}, 'u').split('\r\n');
+  console.assert(csv.length === 3 && csv[1].includes('"a""b","自身困擾","A01","乾燥／缺水","","ABCD v1.0"'), 'csv: row per code + escape');
+  console.assert(toCSV([{id:'9'}], {9:{status:'empty', spans:[]}}, 'u').includes('"9","u","無可標內容"'), 'empty doc exported');
 })();
 
 // ---- state ----
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let docs = Store.loadDocs(), labels = Store.loadLabels(), user = Store.loadUser();
+let docs = Store.loadDocs(), user = Store.loadUser();
 let ann = user ? Store.loadAnn(user) : {};
-let cur = 0, pending = null, history = [];
+let cur = 0, pending = null, popAt = null, grp = 'A', history = [];
 const docAnn = id => ann[id] ?? {status:'todo', spans:[]};
 
-function flash(t){ $('#msg').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => $('#msg').textContent = '', 3000) }
+function flash(t){ $('#msg').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => $('#msg').textContent = '', 4000) }
 function mutate(id, fn){
   history.push(JSON.stringify(ann)); if (history.length > 100) history.shift();
   ann = {...ann, [id]: fn(docAnn(id))};
   Store.saveAnn(user, ann); render();
 }
 function undo(){ if (!history.length) return; ann = JSON.parse(history.pop()); Store.saveAnn(user, ann); render() }
-function go(i){ cur = Math.max(0, Math.min(docs.length - 1, i)); pending = null; hidePop(); render() }
+// force: skip the unfinished-doc guard (used when a new dataset replaces docs)
+function go(i, force){
+  i = Math.max(0, Math.min(docs.length - 1, i));
+  const d = docs[cur], a = d && docAnn(d.id);
+  if (!force && i !== cur && a?.status === 'todo' && a.spans.length) {
+    $('#leaveMsg').textContent = `#${d.id} 有標段落，但還沒按「完成」。`;
+    $('#leaveDlg').dataset.to = i; return $('#leaveDlg').showModal();
+  }
+  cur = i; pending = null; hidePop(); render();
+}
+function setStatus(st, next = cur + 1){
+  if (!user) return askUser();
+  const a = docAnn(docs[cur].id), off = a.status === st; // clicking the active status again resets it to todo
+  if (st === 'done' && !off) {
+    if (a.spans.some(missingNote)) return flash('還有段落沒填備註（待判定、B19 必填），紅框的那些');
+    const n = a.spans.filter(x => x.codes.includes(PENDING)).length;
+    if (n) flash(`提醒：這篇還有 ${n} 段待判定`);
+  }
+  mutate(docs[cur].id, a => ({...a, status: off ? 'todo' : st}));
+  if (!off) go(next);
+}
 function setUser(name){
   user = name.trim(); Store.saveUser(user); ann = user ? Store.loadAnn(user) : {}; history = []; render();
 }
 function askUser(){ $('#userDlg').showModal() }
 
-const bg = ls => ls.length === 1 ? labels[ls[0]].color
-  : `linear-gradient(180deg,${ls.map((l, i) => `${labels[l].color} ${i/ls.length*100}% ${(i+1)/ls.length*100}%`).join(',')})`;
+const bg = codes => { const cs = [...new Set(codes.map(c => GROUPS[c[0]].color))];
+  return cs.length === 1 ? cs[0] : `linear-gradient(180deg,${cs.map((c, i) => `${c} ${i/cs.length*100}% ${(i+1)/cs.length*100}%`).join(',')})` };
+const codeTag = c => `<span class="tag" style="background:${GROUPS[c[0]].color}">${esc(codeLabel(c))}</span>`;
 
 function render(){
   $('#user').value = user;
@@ -224,18 +337,13 @@ function render(){
   $('#prog').textContent = `${finished}/${docs.length}`;
   $('#bar').style.width = docs.length ? finished / docs.length * 100 + '%' : 0;
 
-  $('#docList').innerHTML = docs.map((d, i) => { const st = docAnn(d.id).status; return `
-    <div class="doc${i === cur ? ' active' : ''}" data-i="${i}"><span class="dot ${st}"></span>
-    <div style="min-width:0"><b>#${esc(d.id)}</b> <small>${STATUS[st]}</small><div class="snip">${esc(d.text)}</div></div></div>` }).join('');
+  $('#docList').innerHTML = docs.map((d, i) => { const a = docAnn(d.id), q = a.spans.some(x => x.codes.includes(PENDING)); return `
+    <div class="doc${i === cur ? ' active' : ''}" data-i="${i}"><span class="dot ${a.status}"></span>
+    <div style="min-width:0"><b>#${esc(d.id)}</b> <small>${STATUS[a.status]}</small>${q ? ' <span class="q" title="有待判定的段落">?</span>' : ''}<div class="snip">${esc(d.text)}</div></div></div>` }).join('');
   $('#docList .active')?.scrollIntoView({block:'nearest'});
 
-  $('#labels').innerHTML = labels.map((l, i) => `
-    <div class="label" data-l="${i}" title="${esc(l.desc ? '定義：' + l.desc : '（尚無定義）')}${l.example ? '\n例句：' + esc(l.example) : ''}">
-    <span class="swatch" style="background:${l.color}"></span><span class="n">${esc(l.name)}</span>${i < 9 ? `<span class="key">${i+1}</span>` : ''}</div>`).join('');
-
   $('#empty').hidden = !!docs.length; $('#work').hidden = !docs.length;
-  renderPick();
-  if (!docs.length) return;
+  if (!docs.length) return renderPick();
   const d = docs[cur], a = docAnn(d.id);
 
   const text = $('#text'); text.textContent = ''; let pos = 0;
@@ -243,31 +351,53 @@ function render(){
     text.append(d.text.slice(pos, sp.start));
     const m = document.createElement('mark');
     m.textContent = d.text.slice(sp.start, sp.end); m.dataset.i = i;
-    m.style.background = bg(sp.labels); m.title = `${TYPES[sp.type] ?? '未分類'}：` + sp.labels.map(l => labels[l].name).join('、');
+    m.style.background = bg(sp.codes); m.classList.toggle('need', missingNote(sp));
+    m.title = sp.codes.map(codeLabel).join('、') + (sp.note ? '\n備註：' + sp.note : '');
     text.append(m); pos = sp.end;
   });
   text.append(d.text.slice(pos));
+  renderPick();  // after the text is rebuilt, so the pending highlight points at live nodes
 
   $('#spans').innerHTML = a.spans.map((sp, i) => `<div class="span-row"><span class="t">「${esc(sp.text)}」</span>
-    <span class="tag type">${TYPES[sp.type] ?? '未分類'}</span>
-    ${sp.labels.map(l => `<span class="tag" style="background:${labels[l].color}">${esc(labels[l].name)}</span>`).join('')}
+    ${sp.codes.map(codeTag).join('')}
+    ${sp.note ? `<span class="note">備註：${esc(sp.note)}</span>` : ''}${missingNote(sp) ? '<span class="warn">要填備註（點段落）</span>' : ''}
     <button data-del="${i}" title="刪除">×</button></div>`).join('') || '<span style="color:var(--muted)">還沒有</span>';
   document.querySelectorAll('[data-status]').forEach(b => b.classList.toggle('on', b.dataset.status === a.status));
+
+  if (popAt) { const i = a.spans.findIndex(x => x.start === popAt.s && x.end === popAt.e); i < 0 ? hidePop() : showPop(i) }
 }
 
-// two-step picker: ① type, then ② 功效. Kept separate from render() so the text selection survives.
+// ① group, then ② code. Kept separate from render() so the text selection survives.
 function renderPick(){
-  const step = !pending ? 0 : pending.t == null ? 1 : 2;
-  $('#types').innerHTML = TYPES.map((n, i) => `<div class="label${pending?.t === i ? ' on' : ''}" data-t="${i}"><span class="n">${n}</span><span class="key">${i+1}</span></div>`).join('');
-  $('#types').classList.toggle('step-off', step === 2);
-  $('#labels').classList.toggle('step-off', step !== 2);
+  $('#groups').innerHTML = Object.entries(GROUPS).map(([g, {name, color}]) => `
+    <div class="label${g === grp ? ' on' : ''}" data-g="${g}"${g === PENDING ? ` title="${esc(CODES[PENDING].desc)}"` : ''}>
+    <span class="swatch" style="background:${color}"></span><span class="n">${g === PENDING ? '' : g + ' '}${name}</span><span class="key">${g}</span></div>`).join('');
+  $('#codes').innerHTML = Object.entries(CODES).filter(([c]) => c[0] === grp).map(([c, x]) => `
+    <div class="label" data-c="${c}" title="${esc(x.desc + '\n例：' + x.example)}"><b>${c}</b><span class="n">${esc(x.name)}</span></div>`).join('');
+  $('#codes').classList.toggle('step-off', !pending);
+  markPending();
   if (!docs.length) return;
-  const sel = pending && `已選取「${docs[cur].text.slice(pending.s, pending.e)}」→ `;
-  $('#hint').textContent = step === 0 ? '用滑鼠圈選一段文字來標注；點已標的段落可修改'
-    : step === 1 ? sel + `① 按 1–${TYPES.length} 選類型` : sel + `② 按 1–${labels.length} 選功效`;
+  $('#hint').textContent = !pending ? '用滑鼠圈選一段文字來標注；點已標的段落可加代碼、寫備註；這篇標完按 Enter 完成'
+    : `已選取「${docs[cur].text.slice(pending.s, pending.e)}」，按 A–D 換大類，再點次分類；或按 ? 待判定`;
 }
 
-// ---- selecting & labeling ----
+// Paint the pending range with the CSS Highlight API: no DOM change, so character offsets stay intact.
+function markPending(){
+  if (!window.CSS?.highlights) return;
+  CSS.highlights.delete('pending');
+  if (!pending) return;
+  const r = document.createRange(), w = document.createTreeWalker($('#text'), NodeFilter.SHOW_TEXT);
+  let pos = 0, n, started = false;
+  while ((n = w.nextNode())) {
+    const end = pos + n.length;
+    if (!started && pending.s < end) { r.setStart(n, pending.s - pos); started = true }
+    if (started && pending.e <= end) { r.setEnd(n, pending.e - pos); break }
+    pos = end;
+  }
+  CSS.highlights.set('pending', new Highlight(r));
+}
+
+// ---- selecting & coding ----
 function selOffsets(){
   const sel = getSelection(), root = $('#text');
   if (!sel.rangeCount || sel.isCollapsed) return null;
@@ -277,68 +407,78 @@ function selOffsets(){
   const s = pre.toString().length;
   return {s, e: s + r.toString().length};
 }
-function pickType(t){
+function setGroup(g){ grp = g; renderPick() }
+function code(c){
   if (!user) return askUser();
-  if (!pending) return flash('先用滑鼠圈選一段文字');
-  pending.t = t; renderPick();
-}
-function label(l){
-  if (!user) return askUser();
-  if (!pending) return flash('先用滑鼠圈選一段文字');
-  if (pending.t == null) return flash('先選類型');
-  const d = docs[cur], next = applyLabel(docAnn(d.id).spans, pending.s, pending.e, d.text.slice(pending.s, pending.e), pending.t, l);
-  if (!next) return flash('不能跟已標的段落重疊（同一段只能有一種類型）');
-  pending = null; getSelection().removeAllRanges();
+  if (!pending) return flash('先用滑鼠圈選一段文字（或點已標的段落）');
+  const d = docs[cur], {s, e} = pending, next = applyCode(docAnn(d.id).spans, s, e, d.text.slice(s, e), c);
+  if (typeof next === 'string') return flash(next);
+  getSelection().removeAllRanges();
+  if (NEED_NOTE.has(c)) popAt = {s, e};  // open the popup so the required note gets written
+  else if (!popAt) pending = null;
   mutate(d.id, a => ({...a, spans: next}));
+  if (NEED_NOTE.has(c)) $('#pop textarea')?.focus();
 }
 
-function showPop(i, el){
-  const sp = docAnn(docs[cur].id).spans[i], p = $('#pop'), r = el.getBoundingClientRect();
-  p.innerHTML = TYPES.map((n, t) => `<label><input type="radio" name="pt" data-pt="${t}" ${sp.type === t ? 'checked' : ''}>${n}</label>`).join('') + '<hr>' +
-    labels.map((l, j) => `<label><input type="checkbox" data-pl="${j}" ${sp.labels.includes(j) ? 'checked' : ''}>
-    <span class="swatch" style="background:${l.color}"></span>${esc(l.name)}</label>`).join('') +
-    `<button data-del="${i}" style="margin-top:6px;width:100%">刪除這段</button>`;
+function showPop(i){
+  const sp = docAnn(docs[cur].id).spans[i], p = $('#pop'), r = $(`#text mark[data-i="${i}"]`).getBoundingClientRect();
+  popAt = pending = {s: sp.start, e: sp.end}; renderPick();
+  const need = sp.codes.some(c => NEED_NOTE.has(c));
+  p.innerHTML = sp.codes.map(c => `<div class="pc">${codeTag(c)}<button data-rm="${c}" title="拿掉這個代碼">×</button></div>`).join('') +
+    `<div class="note">要再加代碼：直接在右邊點選</div>
+    <label class="note">備註${need ? '（必填）' : ''}<textarea rows="2" placeholder="${sp.codes.includes(PENDING) ? '為什麼待判定？' : '判斷理由、改善狀態、強度／持續性…'}">${esc(sp.note)}</textarea></label>
+    <button data-del="${i}" style="margin-top:6px;width:100%">刪除這段</button>`;
   p.dataset.i = i;
   p.style.left = r.left + scrollX + 'px'; p.style.top = r.bottom + scrollY + 6 + 'px'; p.style.display = 'block';
 }
-function hidePop(){ $('#pop').style.display = 'none' }
+function hidePop(){ if (popAt) pending = null; popAt = null; $('#pop').style.display = 'none' }
 
 $('#text').addEventListener('mouseup', e => {
   const o = selOffsets();
-  if (o) { pending = o; hidePop(); return renderPick() }
+  hidePop();
+  if (o) { pending = o; getSelection().removeAllRanges(); return renderPick() }
   pending = null; renderPick();
-  if (e.target.tagName === 'MARK') showPop(+e.target.dataset.i, e.target);
+  if (e.target.tagName === 'MARK') showPop(+e.target.dataset.i);
 });
 $('#pop').addEventListener('change', e => {
-  const i = +$('#pop').dataset.i, {pt, pl} = e.target.dataset; hidePop();
-  mutate(docs[cur].id, a => ({...a, spans: pt != null ? a.spans.map((x, j) => j === i ? {...x, type: +pt} : x) : toggleLabel(a.spans, i, +pl)}));
+  if (e.target.tagName !== 'TEXTAREA') return;
+  const i = +$('#pop').dataset.i, note = e.target.value;
+  mutate(docs[cur].id, a => ({...a, spans: a.spans.map((x, j) => j === i ? {...x, note} : x)}));
 });
 document.addEventListener('click', e => {
   if (e.target.dataset.del != null) { hidePop(); const i = +e.target.dataset.del; return mutate(docs[cur].id, a => ({...a, spans: a.spans.filter((_, j) => j !== i)})) }
-  if (!e.target.closest('#pop, mark')) hidePop();
+  if (e.target.dataset.rm != null) return mutate(docs[cur].id, a => ({...a, spans: removeCode(a.spans, +$('#pop').dataset.i, e.target.dataset.rm)}));
+  if (!e.target.closest('#pop, mark, #side')) hidePop();
   const doc = e.target.closest('.doc'); if (doc) return go(+doc.dataset.i);
-  const lb = e.target.closest('.label'); if (lb) return lb.dataset.t != null ? pickType(+lb.dataset.t) : label(+lb.dataset.l);
-  const st = e.target.dataset.status;
-  if (st) {
-    if (!user) return askUser();
-    const off = docAnn(docs[cur].id).status === st; // clicking the active status again resets it to todo
-    mutate(docs[cur].id, a => ({...a, status: off ? 'todo' : st}));
-    if (!off) go(cur + 1);
-  }
+  const lb = e.target.closest('.label');
+  if (lb) return lb.dataset.g == null ? code(lb.dataset.c) : lb.dataset.g === PENDING ? code(PENDING) : setGroup(lb.dataset.g);
+  if (e.target.dataset.status) setStatus(e.target.dataset.status);
 });
 document.addEventListener('keydown', e => {
   if (e.target.matches?.('input, textarea') || $('dialog[open]')) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); return undo() }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape') { pending = null; hidePop(); getSelection().removeAllRanges(); return render() }
-  const n = +e.key;
-  if (pending && pending.t == null) { if (n >= 1 && n <= TYPES.length) pickType(n - 1); return }
-  if (n >= 1 && n <= labels.length) label(n - 1);
+  if (e.key === PENDING) return code(PENDING);
+  // Enter = 完成 (never un-completes; a focused button already handles its own Enter)
+  if (e.key === 'Enter' && docs.length && !e.target.matches('button'))
+    return docAnn(docs[cur].id).status === 'done' ? go(cur + 1) : setStatus('done');
+  const k = e.key.toUpperCase();
+  if (k.length === 1 && 'ABCD'.includes(k)) setGroup(k);
 });
 $('#prev').onclick = () => go(cur - 1);
 $('#next').onclick = () => go(cur + 1);
 $('#undo').onclick = undo;
+$('#clear').onclick = () => {
+  const a = docAnn(docs[cur].id);
+  if (!a.spans.length && a.status === 'todo') return flash('這篇沒有標注可以清除');
+  pending = null; hidePop();
+  mutate(docs[cur].id, () => ({status:'todo', spans:[]}));
+  flash('已清除這篇標注，按「復原上一步」可以救回來');
+};
 $('#user').onchange = e => setUser(e.target.value);
 $('#userDlg').addEventListener('close', () => setUser($('#userInput').value));
+$('#leaveDlg').addEventListener('close', () => { if ($('#leaveDlg').returnValue === 'done') setStatus('done', +$('#leaveDlg').dataset.to) });
 
 // ---- data in ----
 function loadRows(rows){
@@ -349,7 +489,7 @@ function loadRows(rows){
     if (seen.has(id)) flash(`編號 ${id} 重複了，請檢查資料`); seen.add(id);
     return {id, text: String(text), meta};
   });
-  Store.saveDocs(docs); go(0); flash(`載入 ${docs.length} 筆心得`);
+  Store.saveDocs(docs); go(0, true); flash(`載入 ${docs.length} 筆心得`);
 }
 $('#file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
@@ -359,33 +499,12 @@ $('#file').onchange = async e => {
     loadRows(XLSX.utils.sheet_to_json(ws, {raw:false, defval:''}));
   } catch (err) { flash('讀檔失敗：' + err.message) }
 };
+// 手冊第八節的三則示範評論（答案：1 → A01/B01/C01/D02；2 → C13/D05；3 → 只有 A01，其餘不標）
 $('#sample').onclick = () => loadRows([
-  {'編號':'1',
-   '心得內容':'去日本買的 有一陣子好像頗「紅」 捧油一直強力推薦? 這款氣墊粉餅很輕巧 非常好隨身攜帶 妝感很服貼清透 不卡紋、不太脫妝 但遮瑕力中等 持妝度也中等 外出流個汗 「它就跟別人跑了」?'},
-  {'編號':'2','心得發布者膚質':'乾性肌膚','品牌名稱':'（範例）','產品名稱':'範例保濕精華','心得評分':'4','心得內容':'質地很清爽，擦完不黏膩。保濕度對我的乾肌來說有點不夠，冬天要再疊乳霜。價格偏高，但包裝很有質感。'},
-  {'編號':'3','心得發布者膚質':'油性肌膚','品牌名稱':'（範例）','產品名稱':'範例防曬乳','心得評分':'3','心得內容':'味道有點重，上臉會泛白。不過防曬係數夠高，出門一整天也沒曬傷。'},
-  {'編號':'4','品牌名稱':'（範例）','產品名稱':'範例唇膏','心得評分':'5','心得內容':'讚'},
+  {'編號':'1', '心得內容':'我原本兩頰很乾，這款保濕還是不夠，擦完又黏，壓頭一次擠太多。'},
+  {'編號':'2', '心得內容':'敷的時候精華一直滴到衣服上，很麻煩；面膜布又一直往下滑，需要不停調整。'},
+  {'編號':'3', '心得內容':'我原本兩頰很乾，現在改善很多，而且不黏、不刺激；至於美白，才用三天，還不知道效果。'},
 ]);
-
-// ---- label settings ----
-const labelRow = (l, i) => `<tr><td><input type="color" value="${l.color}" data-f="color" data-i="${i}"></td>
-    <td><input type="text" value="${esc(l.name)}" data-f="name" data-i="${i}"></td>
-    <td><input type="text" value="${esc(l.desc)}" data-f="desc" data-i="${i}"></td>
-    <td><input type="text" value="${esc(l.example)}" data-f="example" data-i="${i}"></td></tr>`;
-$('#settings').onclick = () => {
-  $('#setRows').innerHTML = labels.map(labelRow).join('');
-  $('#setDlg').showModal();
-};
-$('#addLabel').onclick = () => {
-  const i = $('#setRows').rows.length;
-  $('#setRows').insertAdjacentHTML('beforeend', labelRow({name:`label ${i+1}`, color: COLORS[i % COLORS.length], desc:'', example:''}, i));
-};
-$('#setDlg').addEventListener('close', () => {
-  if ($('#setDlg').returnValue !== 'ok') return;
-  labels = labels.map(l => ({...l}));
-  document.querySelectorAll('#setRows input').forEach(inp => (labels[inp.dataset.i] ??= {})[inp.dataset.f] = inp.value);
-  Store.saveLabels(labels); render();
-});
 
 // ---- export ----
 function download(name, content, type){
@@ -393,9 +512,9 @@ function download(name, content, type){
   a.href = URL.createObjectURL(new Blob([content], {type})); a.download = name; a.click();
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
-$('#expCsv').onclick = () => download(`標注_${user}_${stamp()}.csv`, '﻿' + toCSV(docs, ann, user, labels), 'text/csv');
+$('#expCsv').onclick = () => download(`標注_${user}_${stamp()}.csv`, '﻿' + toCSV(docs, ann, user), 'text/csv');
 $('#expJson').onclick = () => download(`標注_${user}_${stamp()}.json`, JSON.stringify({
-  annotator: user, exported_at: new Date().toISOString(), labels,
+  annotator: user, taxonomy: VERSION, exported_at: new Date().toISOString(),
   docs: docs.map(d => ({id: d.id, ...docAnn(d.id)})),
 }, null, 2), 'application/json');
 
