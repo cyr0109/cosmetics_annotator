@@ -33,10 +33,9 @@ main>*{overflow:auto;min-height:0}
 #center{padding:16px 32px;display:flex;flex-direction:column;overflow:hidden}
 #work{flex:1;min-height:0;display:flex;flex-direction:column}
 #work[hidden]{display:none}
-#hint{color:var(--muted);min-height:1.6em;margin-bottom:6px}
-#text{flex:none;height:40vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 24px;font-size:17px;line-height:2.3;white-space:pre-wrap}
+#text{flex:none;height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 24px;font-size:17px;line-height:2.3;white-space:pre-wrap}
 #spans{flex:1;min-height:0;overflow:auto}
-mark{border-radius:3px;padding:3px 0;cursor:pointer;color:inherit}
+mark{border-radius:3px;cursor:pointer;color:inherit}  /* no padding: keeps marks the same height as the ::highlight(pending) box */
 mark.need{outline:2px solid #dc2626}
 ::highlight(pending){background:#93c5fd}
 .actions{display:flex;gap:8px;padding-top:12px;flex-wrap:wrap;align-items:center}
@@ -108,7 +107,6 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
   <section id="center">
     <div id="empty">還沒有資料。請上傳 xlsx / csv（要有「編號」和「心得內容」欄位），或按「載入範例」。</div>
     <div id="work" hidden>
-      <div id="hint"></div>
       <div id="text"></div>
       <div class="actions">
         <button id="prev">← 上一筆</button>
@@ -258,13 +256,13 @@ function removeCode(spans, i, c){
 const missingNote = sp => !sp.note.trim() && sp.codes.some(c => NEED_NOTE.has(c));
 function toCSV(docs, ann, user){
   const q = v => `"${String(v).replaceAll('"', '""')}"`;
-  const rows = [['心得編號','標注者','狀態','開始位置','結束位置','文字','大類','代碼','次分類','備註','版本']];
+  const rows = [['心得編號','標注者','狀態','開始位置','結束位置','文字','大類','次分類','代碼','備註','版本']];
   for (const d of docs) {
     const a = ann[d.id] ?? {status:'todo', spans:[]};
     // docs judged without spans (e.g. 無可標內容) still get one row so the decision is recorded
     if (!a.spans.length && a.status !== 'todo') rows.push([d.id, user, STATUS[a.status], '', '', '', '', '', '', '', VERSION]);
     for (const sp of a.spans) for (const c of sp.codes)  // one row per span × code
-      rows.push([d.id, user, STATUS[a.status], sp.start, sp.end, sp.text, GROUPS[c[0]].name, c, CODES[c].name, sp.note, VERSION]);
+      rows.push([d.id, user, STATUS[a.status], sp.start, sp.end, sp.text, GROUPS[c[0]].name, CODES[c].name, c, sp.note, VERSION]);
   }
   return rows.map(r => r.map(q).join(',')).join('\r\n');
 }
@@ -282,7 +280,7 @@ function toCSV(docs, ann, user){
   console.assert(typeof applyCode(p, 0, 1, 'a', 'C01') === 'string', 'no code on a 待判定 span');
   console.assert(missingNote(p[0]) && !missingNote(s[0]) && missingNote({codes:['B19'], note:' '}), 'required notes');
   const csv = toCSV([{id:'1'}], {1:{status:'done', spans:[{...s[0], text:'a"b'}]}}, 'u').split('\r\n');
-  console.assert(csv.length === 3 && csv[1].includes('"a""b","自身困擾","A01","乾燥／缺水","","ABCD v1.0"'), 'csv: row per code + escape');
+  console.assert(csv.length === 3 && csv[1].includes('"a""b","自身困擾","乾燥／缺水","A01","","ABCD v1.0"'), 'csv: row per code + escape');
   console.assert(toCSV([{id:'9'}], {9:{status:'empty', spans:[]}}, 'u').includes('"9","u","無可標內容"'), 'empty doc exported');
 })();
 
@@ -376,9 +374,6 @@ function renderPick(){
     <div class="label" data-c="${c}" title="${esc(x.desc + '\n例：' + x.example)}"><b>${c}</b><span class="n">${esc(x.name)}</span></div>`).join('');
   $('#codes').classList.toggle('step-off', !pending);
   markPending();
-  if (!docs.length) return;
-  $('#hint').textContent = !pending ? '用滑鼠圈選一段文字來標注；點已標的段落可加代碼、寫備註；這篇標完按 Enter 完成'
-    : `已選取「${docs[cur].text.slice(pending.s, pending.e)}」，按 A–D 換大類，再點次分類；或按 ? 待判定`;
 }
 
 // Paint the pending range with the CSS Highlight API: no DOM change, so character offsets stay intact.
@@ -476,6 +471,11 @@ $('#clear').onclick = () => {
   mutate(docs[cur].id, () => ({status:'todo', spans:[]}));
   flash('已清除這篇標注，按「復原上一步」可以救回來');
 };
+// the name goes into export filenames, so drop characters filenames can't hold
+document.querySelectorAll('#user, #userInput').forEach(el => el.addEventListener('input', () => {
+  const v = el.value.replace(/[\/\\:*?"<>|]/g, '');
+  if (v !== el.value) { el.value = v; flash('標注者名稱不能有 / \\ : * ? " < > |') }
+}));
 $('#user').onchange = e => setUser(e.target.value);
 $('#userDlg').addEventListener('close', () => setUser($('#userInput').value));
 $('#leaveDlg').addEventListener('close', () => { if ($('#leaveDlg').returnValue === 'done') setStatus('done', +$('#leaveDlg').dataset.to) });
@@ -499,11 +499,43 @@ $('#file').onchange = async e => {
     loadRows(XLSX.utils.sheet_to_json(ws, {raw:false, defval:''}));
   } catch (err) { flash('讀檔失敗：' + err.message) }
 };
-// 手冊第八節的三則示範評論（答案：1 → A01/B01/C01/D02；2 → C13/D05；3 → 只有 A01，其餘不標）
+// 1–2：手冊第八節示範（答案：1 → A01/B01/C01/D02；2 → C13/D05）。3：一則真實的長篇防曬評論，用來試標。
 $('#sample').onclick = () => loadRows([
   {'編號':'1', '心得內容':'我原本兩頰很乾，這款保濕還是不夠，擦完又黏，壓頭一次擠太多。'},
   {'編號':'2', '心得內容':'敷的時候精華一直滴到衣服上，很麻煩；面膜布又一直往下滑，需要不停調整。'},
-  {'編號':'3', '心得內容':'我原本兩頰很乾，現在改善很多，而且不黏、不刺激；至於美白，才用三天，還不知道效果。'},
+  {'編號':'3', '心得內容':`基本功能：作為防曬最重要的就是防曬係數了，這款media媚點「柔焦美顏UV妝前乳」SPF50+/PA++++的防曬係數可抵禦日常通勤外出的日常防曬算得上是綽綽有餘了。
+
+產品特點：添加玻尿酸鈉、水溶性膠原蛋白等保濕成份，可以維持一整天膚況不至於太乾燥脫粉。
+
+產品外觀：白色簡約的日系風格瓶身。
+
+試用心得：
+
+很大氣的提供了透亮紫與柔光膚2種色號。
+
+在洗完臉上完基礎保養擦完乳液後，搖晃了4~5下後擠壓出來的是較偏水感的乳狀質地很容易推勻。一開始還不太習慣這偏水乳狀質地會容易擠太多滴到地板上。沒有特別的香味，要專心地聞才會發現到稍微有防曬乳的味道。
+
+大概按壓5元硬幣大小在手背上後用手指頭第1節的指腹均勻塗抹在臉上即可，因為是較水狀的質地，所以容易推勻，剛搽上看起來會比原始膚色更白，等大約過了10分鐘後看起來比較貼近原始膚色再白一些些比較自然。
+
+我的原始膚色不是很白，透亮紫色款顯得跟我脖頸間有色差，較適合在我要化粧時上粉底前打底，調整臉部整體膚色一致亮白。
+
+調整臉部整體膚色一致亮白還沒搽media媚點「柔焦美顏UV妝前乳」的素肌，可以看到臉的膚色不均還有顴骨較多斑點。
+
+膚色不均還有顴骨較多斑點塗搽完media媚點「柔焦美顏UV妝前乳」(柔光膚)後，膚色變得較均勻顯白，顴骨上的斑點有比較淺但還是看得到。
+
+斑點有比較淺但還是看得到我是這樣用手指第一節的指腹塗搽的
+
+樣用手指第一節的指腹塗搽的gimggimg塗完media媚點「柔焦美顏UV妝前乳」柔光膚款過了15分鐘後肌膚看起來較接近我的原始膚色
+
+
+柔光膚較接近我的原始膚色，塗完後能夠修飾我暗沈偏黃的膚色和顏色不均的小色斑變得不明顯一些，當然顏色較深的斑還是能夠看得出來，這就要用粉底來粉飾了吧XD 我是崇尚自然派的粧感，可以接受稍微看得到斑，如果希望能夠有更好的修飾遮暇效果可能就要後續用較高遮瑕厚一點妝感的粉底了。
+
+高遮瑕厚一點妝感的粉底了在外奔波一整天晚上回家看一下臉色沒脫粧還能有光澤潤感
+
+
+我是額頭會出油兩頰偏乾的混合肌，試用期間我有幾次沒上粧是直接搽完也沒上蜜粉就當作是防曬素顏霜就出門了。早上塗完media媚點「柔焦美顏UV妝前乳」出門後即使經過了10小時晚上回家照鏡子，額頭是有水潤光澤的亮感，兩頰也沒有浮粉的狀況，看起來膚質有變好。這應該就是玻尿酸鈉與膠原蛋白保濕成份的功勞了吧！
+
+連續搽了一週沒有起過敏反應，也沒有致粉刺或長痘。整體來說，media媚點的這款「柔焦美顏UV妝前乳」具備了修飾暗沈提亮膚色的效果，與其說是妝前乳，喜歡裸妝效果或淡妝的美女其實也可以當作是素顏霜來使用。這親民的價格用於每日的高係數防曬還能有素顏妝效果的整體表現算很超值了。`},
 ]);
 
 // ---- export ----
@@ -511,9 +543,10 @@ function download(name, content, type){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], {type})); a.download = name; a.click();
 }
-const stamp = () => new Date().toISOString().slice(0, 10);
-$('#expCsv').onclick = () => download(`標注_${user}_${stamp()}.csv`, '﻿' + toCSV(docs, ann, user), 'text/csv');
-$('#expJson').onclick = () => download(`標注_${user}_${stamp()}.json`, JSON.stringify({
+// local time as YYYYMMDD_HHMMSS (sv-SE gives "YYYY-MM-DD HH:MM:SS")
+const stamp = () => new Date().toLocaleString('sv-SE').replace(/\D/g, '').replace(/^(\d{8})/, '$1_');
+$('#expCsv').onclick = () => download(`annotation_${user}_${stamp()}.csv`, '﻿' + toCSV(docs, ann, user), 'text/csv');
+$('#expJson').onclick = () => download(`annotation_${user}_${stamp()}.json`, JSON.stringify({
   annotator: user, taxonomy: VERSION, exported_at: new Date().toISOString(),
   docs: docs.map(d => ({id: d.id, ...docAnn(d.id)})),
 }, null, 2), 'application/json');
